@@ -22,6 +22,21 @@
     return false;
   }
 
+  var hidden = [];
+
+  // WhatsApp reuses the empty-state wrapper for the open chat, so a promo
+  // wrapper we hid must be shown again as soon as it holds real app UI.
+  function restoreIfInUse() {
+    for (var i = hidden.length - 1; i >= 0; i--) {
+      var h = hidden[i];
+      if (!h.isConnected) { hidden.splice(i, 1); continue; }
+      if (h.querySelector('#pane-side, #main')) {
+        h.style.display = '';
+        hidden.splice(i, 1);
+      }
+    }
+  }
+
   function hideTextPromo() {
     var els = document.querySelectorAll(TAGS);
     for (var i = 0; i < els.length; i++) {
@@ -41,12 +56,14 @@
       }
       if (el.id === 'app' || el.querySelector('#pane-side, #main')) continue;
       el.style.display = 'none';
+      hidden.push(el);
     }
   }
   hideTextPromo();
   setTimeout(hideTextPromo, 5000);
   setTimeout(hideTextPromo, 15000);
 
+  var lastPromo = 0;
   var MENU_ITEMS = ['Send call link', 'New group call'];
 
   function hideCallMenuItems() {
@@ -76,7 +93,13 @@
     var mo = new MutationObserver(function () {
       if (pending) return;
       pending = true;
-      setTimeout(function () { pending = false; hideCallMenuItems(); }, 150);
+      setTimeout(function () {
+        pending = false;
+        restoreIfInUse();
+        hideCallMenuItems();
+        var now = Date.now();
+        if (now - lastPromo > 2000) { lastPromo = now; hideTextPromo(); }
+      }, 150);
     });
     mo.observe(target, { childList: true, subtree: true, attributes: true, attributeFilter: ['role'] });
   }

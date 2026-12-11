@@ -83,5 +83,17 @@ async function cleanup(file,clk){
  assert.deepStrictEqual(reasons.filter(r=>/^(start|login|LOGOUT):/.test(r)),['start:false','login:true','LOGOUT:false']);
  assert(!JSON.stringify(sev).includes('SECRET'),'leaked a localStorage value');
  console.log('session OK');
+ {
+  // regression: the empty-state promo wrapper is reused for the open chat
+  const d=mk('<body><div id="app"><div id="pane-side">chats</div><div id="right"><div class="card">Download WhatsApp for Mac. Make calls and get a faster experience.</div></div></div></body>');
+  d.window.eval(fs.readFileSync(P+'cleanup.js','utf8')); const D=d.window.document;
+  const right=D.getElementById('right');
+  assert.strictEqual(right.style.display,'none','empty-state wrapper not hidden');
+  right.innerHTML='<div id="main">chat</div>';
+  d.window.document.body.appendChild(D.createElement('i')); // trigger observer
+  await new Promise(r=>setTimeout(r,400));
+  assert.notStrictEqual(right.style.display,'none','chat pane left hidden');
+  console.log('reused wrapper OK');
+ }
  process.exit(0);
 })().catch(e=>{console.error('FAIL',e);process.exit(1)});
