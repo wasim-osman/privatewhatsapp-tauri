@@ -277,6 +277,22 @@ fn main() {
                 });
             }
 
+            let page_visible = Arc::new(AtomicBool::new(true));
+            {
+                let v = page_visible.clone();
+                let hb = heartbeat.clone();
+                handle.listen("visibility", move |event| {
+                    let visible = event.payload().trim() == "true";
+                    v.store(visible, Ordering::SeqCst);
+                    if visible {
+                        // give the page a fresh grace period after it wakes up
+                        if let Ok(mut last) = hb.last.lock() {
+                            *last = Instant::now();
+                        }
+                    }
+                });
+            }
+
             {
                 // always-on, small: login-state transitions from session.js
                 let h = handle.clone();
@@ -294,8 +310,16 @@ fn main() {
 
             let h = handle.clone();
             let hb = heartbeat.clone();
+            let vis = page_visible.clone();
             std::thread::spawn(move || loop {
                 std::thread::sleep(HEARTBEAT_POLL);
+                if !vis.load(Ordering::SeqCst) {
+                    // hidden pages are throttled by WebKit; never reload them
+                    if let Ok(mut last) = hb.last.lock() {
+                        *last = Instant::now();
+                    }
+                    continue;
+                }
                 let stale = hb.last.lock().map(|l| l.elapsed() > HEARTBEAT_TIMEOUT).unwrap_or(true);
                 if stale {
                     debug_log(&h, "watchdog: heartbeat stale, reloading");

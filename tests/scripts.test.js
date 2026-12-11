@@ -45,7 +45,7 @@ async function cleanup(file,clk){
  // bridge + heartbeat
  const h=mk('<body></body>'); const ev=[]; h.window.__TAURI__={event:{emit:(e,p)=>ev.push(e)}};
  h.window.eval(fs.readFileSync(P+'bridge.js','utf8')+fs.readFileSync(P+'heartbeat.js','utf8'));
- assert.deepStrictEqual(ev,['heartbeat']); console.log('heartbeat OK');
+ assert.deepStrictEqual(ev,['heartbeat','visibility']); console.log('heartbeat OK');
 
  // retention with fake-indexeddb
  const fdb=require('fake-indexeddb'); const {IDBKeyRange}=fdb;
